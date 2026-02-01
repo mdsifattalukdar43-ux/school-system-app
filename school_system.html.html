@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<title>School Teacher Guardian System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{font-family:Arial;background:#eef2f3;padding:10px;margin:0}
+.box{background:#fff;padding:15px;border-radius:6px;margin-bottom:15px}
+input,select,textarea,button{width:100%;padding:8px;margin:5px 0;box-sizing:border-box}
+button{background:#2e86de;color:#fff;border:none;cursor:pointer;border-radius:4px}
+button:hover{background:#1b4f72}
+.hidden{display:none}
+.msg{border:1px solid #ccc;padding:6px;margin:5px 0;border-radius:4px;word-break:break-word}
+table{border-collapse:collapse;width:100%;margin-top:10px;font-size:14px}
+th,td{border:1px solid #ccc;padding:5px;text-align:left}
+h2,h3,h4{margin:5px 0}
+@media (max-width:600px){table,th,td{font-size:12px}}
+</style>
+</head>
+<body>
+
+<h2 id="schoolName">পাটুলী গোদাপাড়া উচ্চ বিদ্যালয় ফুলবাড়িয়া ময়মনসিংহ</h2>
+<button onclick="changeSchoolName()">🏫 স্কুলের নাম পরিবর্তন</button>
+
+<div class="box" id="loginBox">
+<select id="role">
+  <option value="">লগইন টাইপ নির্বাচন করুন</option>
+  <option value="teacher">শিক্ষক</option>
+  <option value="guardian">গার্ডিয়ান</option>
+</select>
+<input id="username" placeholder="নাম লিখুন">
+<input id="password" type="password" placeholder="পাসওয়ার্ড">
+<button onclick="login()">লগইন</button>
+</div>
+
+<div class="box hidden" id="teacherPanel">
+<h3>👨‍🏫 শিক্ষক প্যানেল</h3>
+
+<h4>➕ ছাত্র এড করুন (Max 5000)</h4>
+<select id="sClass"><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+<input id="sName" placeholder="ছাত্রের নাম">
+<input id="sRoll" placeholder="রোল নাম্বার">
+<input id="gName" placeholder="গার্ডিয়ানের নাম">
+<input id="gPassword" placeholder="গার্ডিয়ানের পাসওয়ার্ড">
+<input id="gMobile" placeholder="মোবাইল নাম্বার">
+<button onclick="addStudent()">ছাত্র এড</button>
+
+<h4>🔍 ছাত্র খুঁজুন</h4>
+<input type="text" id="searchStudent" placeholder="নাম, রোল নাম্বার বা ক্লাস লিখুন" onkeyup="searchStudents()">
+<div id="teacherStudentList"></div>
+<button onclick="showAllStudents()">সব ছাত্র দেখুন</button>
+
+<h4>📊 রেজাল্ট প্রকাশ (Class অনুযায়ী)</h4>
+<select id="resultClass"><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+<textarea id="resultText" placeholder="সকল সাবজেক্টের মার্কস লিখুন (উদাহরণ: Bangla:80,English:90,Math:85)"></textarea>
+<button onclick="publishResult()">Publish Results</button>
+
+<h4>💬 মেসেজিং (শিক্ষক সবার সাথে কথা বলতে পারবে)</h4>
+<textarea id="teacherMsgText" placeholder="মেসেজ লিখুন"></textarea>
+<select id="teacherMsgTo"><option value="all">সবকে পাঠান</option></select>
+<button onclick="sendTeacherMessage()">মেসেজ পাঠান</button>
+
+<h4>📄 প্রকাশিত রেজাল্ট</h4>
+<div id="resultList"></div>
+
+<h4>💬 মেসেজ</h4>
+<div id="teacherMessages"></div>
+
+<button onclick="logout()">লগআউট</button>
+</div>
+
+<div class="box hidden" id="guardianPanel">
+<h3>👨‍👩‍👦 গার্ডিয়ান প্যানেল</h3>
+<h4>👶 আপনার সন্তানের তথ্য</h4>
+<div id="studentInfo"></div>
+
+<h4>📄 রেজাল্ট</h4>
+<div id="guardianResults"></div>
+
+<h4>💬 মেসেজ</h4>
+<textarea id="guardianMsgText" placeholder="শুধু শিক্ষককে মেসেজ পাঠাতে পারেন"></textarea>
+<button onclick="sendGuardianMessage()">মেসেজ পাঠান</button>
+<div id="guardianMessages"></div>
+
+<button onclick="logout()">লগআউট</button>
+</div>
+
+<script>
+// Config
+const TEACHER_USERNAME="teacher";
+const TEACHER_PASSWORD="teacher123";
+const MAX_STUDENTS=5000;
+let currentUser="";
+let results = JSON.parse(localStorage.getItem("results")) || [];
+let messages = JSON.parse(localStorage.getItem("messages")) || [];
+
+// Init students
+if(!localStorage.getItem("students")){
+  let students = [];
+  const classes = ["6","7","8","9","10"];
+  for(let i=1;i<=5000;i++){
+    const cls = classes[Math.floor(Math.random()*classes.length)];
+    students.push({
+      class: cls,
+      name: `ছাত্র${i}`,
+      roll: `${i}`,
+      guardian: `গার্ডিয়ান${i}`,
+      guardianPassword: `pass${i}`,
+      mobile: `017${Math.floor(10000000 + Math.random()*90000000)}`
+    });
+  }
+  localStorage.setItem("students", JSON.stringify(students));
+}
+
+let students = JSON.parse(localStorage.getItem("students"));
+
+// School name
+function changeSchoolName(){
+  const newName = prompt("নতুন স্কুলের নাম লিখুন:");
+  if(newName){document.getElementById("schoolName").innerText = newName;}
+}
+
+// Login
+function login(){
+  const roleVal = role.value;
+  const name = username.value.trim();
+  const pass = password.value.trim();
+  
+  if(roleVal==="teacher"){
+    if(name===TEACHER_USERNAME && pass===TEACHER_PASSWORD){
+      loginBox.classList.add("hidden");
+      teacherPanel.classList.remove("hidden");
+      currentUser = TEACHER_USERNAME;
+      showAllStudents();
+      showResults();
+      showMessages();
+      populateMsgRecipients();
+    } else alert("ভুল ইউজারনেম/পাসওয়ার্ড");
+  } else if(roleVal==="guardian"){
+    const g = students.find(s => s.guardian===name && s.guardianPassword===pass); 
+    if(g){
+      loginBox.classList.add("hidden");
+      guardianPanel.classList.remove("hidden");
+      currentUser = g.guardian;
+      loadStudentInfo();
+      showResults();
+      showGuardianMessages();
+    } else alert("ভুল নাম/পাসওয়ার্ড");
+  } else alert("লগইন টাইপ নির্বাচন করুন");
+}
+
+function logout(){location.reload()}
+
+// Add Student
+function addStudent(){
+  const name = sName.value.trim();
+  const roll = sRoll.value.trim();
+  const gNameVal = gName.value.trim();
+  const gPasswordVal = gPassword.value.trim();
+  const gMobileVal = gMobile.value.trim();
+  const classVal = sClass.value;
+
+  if(!name || !roll || !gNameVal || !gPasswordVal || !gMobileVal){
+    alert("সব তথ্য পূরণ করুন"); return;
+  }
+
+  if(students.length >= MAX_STUDENTS){
+    alert("❌ সর্বোচ্চ ৫০০০ ছাত্র পূর্ণ"); return;
+  }
+
+  const duplicate = students.find(s => s.roll === roll && s.class === classVal);
+  if(duplicate){
+    alert(`❌ এই ক্লাসে রোল নাম্বার ${roll} ইতিমধ্যেই আছে (${duplicate.name})`);
+    return;
+  }
+
+  students.push({
+    class: classVal,
+    name: name,
+    roll: roll,
+    guardian: gNameVal,
+    guardianPassword: gPasswordVal,
+    mobile: gMobileVal
+  });
+
+  localStorage.setItem("students", JSON.stringify(students));
+  alert("✅ ছাত্র এড হয়েছে");
+}
+
+// Show all students
+function displayStudents(list){
+  let html = "<h4>📋 ছাত্রদের তথ্য</h4>";
+  if(list.length===0){ html += "<p>কোনো ছাত্র পাওয়া যায়নি</p>"; }
+  list.forEach((s,index)=>{
+    html += `<div class="msg">
+      <b>${index+1}. ${s.name}</b><br>
+      ক্লাস: ${s.class}<br>
+      রোল নাম্বার: ${s.roll}<br>
+      মোবাইল: ${s.mobile}<br>
+      গার্ডিয়ানের নাম: ${s.guardian}<br>
+    </div><br>`;
+  });
+  teacherStudentList.innerHTML = html;
+}
+function showAllStudents(){ displayStudents(students); }
+function searchStudents(){
+  const query = document.getElementById("searchStudent").value.toLowerCase();
+  const filtered = students.filter(s => 
+    s.name.toLowerCase().includes(query) || 
+    s.roll.toLowerCase().includes(query) || 
+    s.class.toLowerCase().includes(query)
+  );
+  displayStudents(filtered);
+}
+
+// Load student info for guardian
+function loadStudentInfo(){
+  const childList = students.filter(st => st.guardian===currentUser);
+  if(childList.length===0){studentInfo.innerHTML="আপনার সন্তানের তথ্য পাওয়া যায়নি"; return;}
+  let html="";
+  childList.forEach((s,index)=>{html += `<div class="msg">
+      <b>সন্তান ${index+1}</b><br>
+      ক্লাস: ${s.class}<br>
+      ছাত্রের নাম: ${s.name}<br>
+      রোল: ${s.roll}<br>
+      মোবাইল: ${s.mobile}
+    </div><br>`;});
+  studentInfo.innerHTML = html;
+}
+
+// Publish results (class-wise)
+function publishResult(){
+  const cls = document.getElementById("resultClass").value;
+  const text = resultText.value.trim();
+  if(!text){alert("রেজাল্ট লিখুন"); return;}
+  
+  let markObj = {};
+  text.split(",").forEach(item=>{
+    const [sub, val] = item.split(":");
+    if(sub && val) markObj[sub.trim()] = val.trim();
+  });
+  
+  const studentsInClass = students.filter(s=>s.class===cls);
+  studentsInClass.forEach(s=>{
+    results.push({
+      class: cls,
+      studentRoll: s.roll,
+      studentName: s.name,
+      marks: markObj,
+      date: new Date().toLocaleDateString()
+    });
+  });
+  localStorage.setItem("results", JSON.stringify(results));
+  resultText.value="";
+  showResults();
+  alert(`✅ Class ${cls} এর রেজাল্ট প্রকাশ হয়েছে`);
+}
+
+// Show results
+function showResults(){
+  let htmlTeacher = "";
+  let htmlGuardian = "";
+  
+  if(currentUser===TEACHER_USERNAME){
+    const classes = ["6","7","8","9","10"];
+    classes.forEach(cls=>{
+      const clsResults = results.filter(r=>r.class===cls);
+      if(clsResults.length>0){
+        htmlTeacher += `<h4>Class ${cls} রেজাল্ট</h4>`;
+        htmlTeacher += `<table><tr><th>রোল</th><th>নাম</th><th>ক্লাস</th>`;
+        Object.keys(clsResults[0].marks).forEach(sub=>htmlTeacher+=`<th>${sub}</th>`);
+        htmlTeacher += `<th>প্রকাশের তারিখ</th></tr>`;
+        clsResults.forEach(r=>{
+          htmlTeacher += `<tr><td>${r.studentRoll}</td><td>${r.studentName}</td><td>${r.class}</td>`;
+          Object.values(r.marks).forEach(v=>htmlTeacher+=`<td>${v}</td>`);
+          htmlTeacher += `<td>${r.date}</td></tr>`;
+        });
+        htmlTeacher += "</table><br>";
+      }
+    });
+    document.getElementById("resultList").innerHTML = htmlTeacher;
+  } else {
+    const childList = students.filter(s => s.guardian===currentUser);
+    childList.forEach(child=>{
+      const childResults = results.filter(r => r.studentRoll===child.roll);
+      if(childResults.length>0){
+        htmlGuardian += `<h4>Class ${child.class} রেজাল্ট</h4>`;
+        htmlGuardian += `<table><tr><th>রোল</th><th>নাম</th><th>ক্লাস</th>`;
+        Object.keys(childResults[0].marks).forEach(sub=>htmlGuardian+=`<th>${sub}</th>`);
+        htmlGuardian += `<th>প্রকাশের তারিখ</th></tr>`;
+        childResults.forEach(r=>{
+          htmlGuardian += `<tr><td>${r.studentRoll}</td><td>${r.studentName}</td><td>${r.class}</td>`;
+          Object.values(r.marks).forEach(v=>htmlGuardian+=`<td>${v}</td>`);
+          htmlGuardian += `<td>${r.date}</td></tr>`;
+        });
+        htmlGuardian += "</table><br>";
+      }
+    });
+    document.getElementById("guardianResults").innerHTML = htmlGuardian || "কোনো রেজাল্ট নেই";
+  }
+}
+
+// Messaging system
+function populateMsgRecipients(){
+  const sel = document.getElementById("teacherMsgTo");
+  sel.innerHTML="<option value='all'>সবকে পাঠান</option>";
+  students.forEach(s=>{ sel.innerHTML += `<option value='${s.guardian}'>${s.guardian} (${s.name})</option>`; });
+}
+
+function sendTeacherMessage(){
+  const to = teacherMsgTo.value;
+  const msg = teacherMsgText.value.trim();
+  if(!msg){alert("মেসেজ লিখুন"); return;}
+  messages.push({from:"শিক্ষক",to:to,message:msg,date:new Date().toLocaleString()});
+  localStorage.setItem("messages",JSON.stringify(messages));
+  teacherMsgText.value="";
+  showMessages();
+}
+
+function showMessages(){
+  let html = "";
+  messages.forEach(m=>{
+    if(m.to==="all" || m.to===m.to){
+      html += `<div class="msg"><b>From: ${m.from}</b><br>${m.message}<br><i>${m.date}</i></div>`;
+    }
+  });
+  document.getElementById("teacherMessages").innerHTML = html;
+}
+
+function sendGuardianMessage(){
+  const msg = guardianMsgText.value.trim();
+  if(!msg){alert("মেসেজ লিখুন"); return;}
+  messages.push({from:currentUser,to:"শিক্ষক",message:msg,date:new Date().toLocaleString()});
+  localStorage.setItem("messages",JSON.stringify(messages));
+  guardianMsgText.value="";
+  showGuardianMessages();
+}
+
+function showGuardianMessages(){
+  let html = "";
+  messages.forEach(m=>{
+    if(m.from==="শিক্ষক" || m.to===currentUser){
+      html += `<div class="msg"><b>From: ${m.from}</b><br>${m.message}<br><i>${m.date}</i></div>`;
+    }
+  });
+  document.getElementById("guardianMessages").innerHTML = html;
+}
+</script>
+</body>
+</html>
